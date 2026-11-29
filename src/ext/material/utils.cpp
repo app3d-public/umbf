@@ -1,5 +1,5 @@
-#include <algorithm>
-#include <numeric>
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/algorithm.hpp>
 #include <umbf/ext/material/utils.hpp>
 
 namespace umbf
@@ -11,7 +11,7 @@ namespace umbf
         auto default_assignment = acul::make_shared<MaterialRange>();
         default_assignment->mat_id = default_id;
         default_assignment->faces.resize(face_count);
-        std::iota(default_assignment->faces.begin(), default_assignment->faces.end(), 0u);
+        acul::iota(default_assignment->faces.begin(), default_assignment->faces.end(), 0u);
 
         if (assignments.empty())
         {
@@ -25,7 +25,7 @@ namespace umbf
                 if (face < face_count) face_included[face] = true;
 
         default_assignment->faces.erase(
-            std::remove_if(default_assignment->faces.begin(), default_assignment->faces.end(),
+            acul::remove_if(default_assignment->faces.begin(), default_assignment->faces.end(),
                            [&](u32 index) { return face_included[index]; }),
             default_assignment->faces.end());
         if (!default_assignment->faces.empty()) dst.push_back(default_assignment);

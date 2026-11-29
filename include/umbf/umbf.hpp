@@ -1,12 +1,15 @@
 #pragma once
 
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/iterator.hpp>
 #include <acul/hash/hashmap.hpp>
 #include <acul/hash/utils.hpp>
 #include <acul/io/fs/file.hpp>
 #include <acul/io/path.hpp>
 #include <acul/list.hpp>
-#include <acul/memory/smart_ptr.hpp>
+#include <acul/memory/shared_ptr.hpp>
 #include <acul/op_result.hpp>
+#include <acul/scalars.hpp>
 #include <acul/string/utils.hpp>
 #include <amal/bin_stream.hpp>
 #include <amal/rect.hpp>
@@ -18,7 +21,7 @@
 #define UMBF_SEGMENT_RAW              0u
 #define UMBF_SEGMENT_COMPRESSED       0x4454535Au
 #define UMBF_SEGMENT_COMPRESSED_IMAGE 0x474D495Au
-#define UMBF_INVALID_SIZE              UINT64_MAX
+#define UMBF_INVALID_SIZE             UINT64_MAX
 
 namespace umbf
 {
@@ -264,10 +267,10 @@ namespace umbf
     {
     public:
         using value_type = PayloadView;
-        using difference_type = std::ptrdiff_t;
+        using difference_type = ptrdiff_t;
         using pointer = const PayloadView *;
         using reference = const PayloadView &;
-        using iterator_category = std::input_iterator_tag;
+        using iterator_category = acul::input_iterator_tag;
 
         BlockIterator() = default;
         UMBF_EXPORT explicit BlockIterator(const ReadDescriptor &descriptor, u64 first_block = 0u);
@@ -305,8 +308,7 @@ namespace umbf
     };
 
     UMBF_EXPORT acul::op_result create_read_descriptor(const acul::path &path, ReadDescriptor &descriptor);
-    UMBF_EXPORT acul::op_result set_segment_table(ReadDescriptor &descriptor,
-                                                  const acul::vector<Segment> &segments);
+    UMBF_EXPORT acul::op_result set_segment_table(ReadDescriptor &descriptor, const acul::vector<Segment> &segments);
     UMBF_EXPORT acul::op_result read_segment(const ReadDescriptor &descriptor, const Segment &segment,
                                              acul::vector<char> &dst);
     UMBF_EXPORT acul::op_result read_segment(const ReadDescriptor &descriptor, u32 segment_index,

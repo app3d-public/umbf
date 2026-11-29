@@ -1,7 +1,7 @@
 
 #pragma once
 
-#include <acul/memory/smart_ptr.hpp>
+#include <acul/memory/shared_ptr.hpp>
 #include <acul/string/utils.hpp>
 #include <acul/vector.hpp>
 #include <amal/rect.hpp>

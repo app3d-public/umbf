@@ -1,5 +1,8 @@
 #pragma once
 
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/type_traits.hpp>
 #include "image.hpp"
 
 namespace umbf
@@ -133,7 +136,7 @@ namespace umbf
             rotate = 0x1,
             scale = 0x2
         };
-        using flag_bitmask = std::true_type;
+        using flag_bitmask = acul::true_type;
     };
     using MaxRectsTransform = acul::flags<MaxRectsTransformBits>;
 

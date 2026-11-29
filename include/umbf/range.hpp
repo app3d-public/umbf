@@ -1,4 +1,7 @@
 #pragma once
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/iterator.hpp>
 #include <memory>
 #include "umbf.hpp"
 
@@ -33,16 +36,16 @@ namespace umbf::range
     class BlockIterator
     {
         friend class BlockChunkDescriptor;
-        std::shared_ptr<acul::bin_stream> _stream;
+        acul::atomic_shared_ptr<acul::bin_stream> _stream;
         PayloadView _current;
         size_t _begin = 0, _end = 0;
         u32 _remaining = 0;
         u64 _index = 0, _segment_offset = UINT64_MAX;
-        UMBF_EXPORT BlockIterator(std::shared_ptr<acul::bin_stream> stream, u32 count, u64 first, u64 offset);
+        UMBF_EXPORT BlockIterator(acul::atomic_shared_ptr<acul::bin_stream> stream, u32 count, u64 first, u64 offset);
         bool prepare(size_t offset);
 
     public:
-        using iterator_category = std::input_iterator_tag;
+        using iterator_category = acul::input_iterator_tag;
         using value_type = PayloadView;
         using difference_type = ptrdiff_t;
         using pointer = const PayloadView *;
@@ -81,7 +84,7 @@ namespace umbf::range
         u32 _segment = 0;
         u64 _first_block = 0, _received = 0;
         acul::vector<char> _encoded;
-        std::shared_ptr<acul::bin_stream> _decoded;
+        acul::atomic_shared_ptr<acul::bin_stream> _decoded;
         bool _attempted = false;
         acul::op_result _result = acul::make_op_success();
 

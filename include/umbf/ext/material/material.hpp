@@ -1,7 +1,7 @@
 #pragma once
 
+#include <acul/utility.hpp>
 #include <umbf/umbf.hpp>
-#include <utility>
 
 namespace umbf
 {
@@ -47,7 +47,7 @@ namespace umbf
 
         MaterialBinding() = default;
         MaterialBinding(u64 id, const acul::string &name, acul::vector<u64> assignments = {})
-            : id(id), name(name), assignments(std::move(assignments))
+            : id(id), name(name), assignments(acul::move(assignments))
         {
         }
 

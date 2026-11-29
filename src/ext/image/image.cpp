@@ -1,3 +1,5 @@
+#include <acul/cstring.hpp>
+#include <acul/utility.hpp>
 #include <acul/io/fs/file.hpp>
 #include <cstring>
 #include <umbf/ext/image/image.hpp>
@@ -162,7 +164,7 @@ namespace umbf::registry
                 {
                     if (offset >= size) return false;
                     const auto *terminator = static_cast<const char *>(
-                        std::memchr(data + static_cast<size_t>(offset), '\0', static_cast<size_t>(size - offset)));
+                        acul::memchr(data + static_cast<size_t>(offset), '\0', static_cast<size_t>(size - offset)));
                     if (!terminator) return false;
                     offset = static_cast<u64>(terminator - data) + 1u;
                 }
@@ -443,7 +445,7 @@ namespace umbf::registry
                     dst.clear();
                     return acul::make_op_error(ACUL_OP_ERROR_GENERIC);
                 }
-                dst = std::move(restored);
+                dst = acul::move(restored);
             }
             return acul::make_op_success();
         }

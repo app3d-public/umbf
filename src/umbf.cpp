@@ -1,3 +1,9 @@
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/io/stdio.hpp>
+#include <acul/algorithm.hpp>
+#include <acul/exception/exception.hpp>
+#include <acul/utility.hpp>
 #include <acul/io/fs/file.hpp>
 #include <acul/io/fs/path.hpp>
 #include <acul/log.hpp>
@@ -138,7 +144,7 @@ namespace umbf
 
     static bool write_bytes(FILE *fd, const void *data, size_t size)
     {
-        return size == 0u || (data && std::fwrite(data, 1u, size, fd) == size);
+        return size == 0u || (data && acul::fwrite(data, 1u, size, fd) == size);
     }
 
     static bool write_layout(WriteDescriptor &file, u64 table_size, u64 payload_size, i64 restore)
@@ -197,7 +203,7 @@ namespace umbf
         const auto wide_path = acul::utf8_to_utf16(path);
         return _wfopen(reinterpret_cast<const wchar_t *>(wide_path.c_str()), readback ? L"wb+" : L"wb");
 #else
-        return std::fopen(path.c_str(), readback ? "wb+" : "wb");
+        return acul::fopen(path.c_str(), readback ? "wb+" : "wb");
 #endif
     }
 
@@ -231,7 +237,7 @@ namespace umbf
     acul::op_result create_write_descriptor(const Header &header, WriteDescriptor &file, int compression)
     {
         close_write_descriptor(file);
-        return initialize_write_descriptor(std::tmpfile(), {}, header, file, compression, false);
+        return initialize_write_descriptor(acul::tmpfile(), {}, header, file, compression, false);
     }
 
     acul::op_result create_write_descriptor(const acul::path &path, const Header &header, WriteDescriptor &file,
@@ -261,7 +267,7 @@ namespace umbf
         const auto wide_path = acul::utf8_to_utf16(path.str());
         FILE *fd = _wfopen(reinterpret_cast<const wchar_t *>(wide_path.c_str()), L"rb+");
 #else
-        FILE *fd = std::fopen(path.str().c_str(), "rb+");
+        FILE *fd = acul::fopen(path.str().c_str(), "rb+");
 #endif
         if (!fd) return acul::make_op_error(ACUL_OP_WRITE_ERROR);
         file.fd = fd;
@@ -351,7 +357,7 @@ namespace umbf
             add_payload(file, signature, stream.data(), stream.size(), segment, block->tag);
             return true;
         }
-        catch (const std::exception &e)
+        catch (const acul::std_exception &e)
         {
             UMBF_LOG_ERROR("failed to serialize UMBF block 0x%08x: %s", signature, e.what());
         }
@@ -382,7 +388,7 @@ namespace umbf
         while (remaining != 0u)
         {
             const size_t chunk = static_cast<size_t>(remaining < sizeof(buffer) ? remaining : sizeof(buffer));
-            if (std::fread(buffer, 1u, chunk, nested_fd) != chunk || !write_bytes(fd, buffer, chunk))
+            if (acul::fread(buffer, 1u, chunk, nested_fd) != chunk || !write_bytes(fd, buffer, chunk))
                 throw acul::runtime_error("Failed to copy nested UMBF file");
             segment->checksum = acul::crc32(segment->checksum, buffer, chunk);
             remaining -= chunk;
@@ -403,7 +409,7 @@ namespace umbf
             return acul::make_op_error(ACUL_OP_SEEK_ERROR);
         file.payload_size = static_cast<u64>(end) - file.payload_offset;
         file.file_size = sizeof(Header) + detail::layout_header_size + file.payload_size;
-        if (!write_layout(file, 0u, file.payload_size, end) || std::fflush(file.fd) != 0)
+        if (!write_layout(file, 0u, file.payload_size, end) || acul::fflush(file.fd) != 0)
             return acul::make_op_error(ACUL_OP_WRITE_ERROR);
         return acul::make_op_success();
     }
@@ -423,7 +429,7 @@ namespace umbf
             file.table_size = 0u;
             file.file_size = sizeof(Header) + detail::layout_header_size + file.payload_size;
             file.file->sg_table.clear();
-            if (!write_layout(file, 0u, file.payload_size, end) || std::fflush(fd) != 0) return false;
+            if (!write_layout(file, 0u, file.payload_size, end) || acul::fflush(fd) != 0) return false;
             file.finalized = true;
             return true;
         }
@@ -440,7 +446,7 @@ namespace umbf
         file.table_size = table.size();
         file.file->checksum = calculate_checksum(file.file->sg_table);
         if (!write_layout(file, file.table_size, file.payload_size, end)) return false;
-        if (std::fflush(fd) != 0) return false;
+        if (acul::fflush(fd) != 0) return false;
         file.finalized = true;
         return true;
     }
@@ -460,10 +466,10 @@ namespace umbf
         while (success && remaining != 0u)
         {
             const size_t chunk = static_cast<size_t>(remaining < sizeof(buffer) ? remaining : sizeof(buffer));
-            success = std::fread(buffer, 1u, chunk, fd) == chunk && write_bytes(output, buffer, chunk);
+            success = acul::fread(buffer, 1u, chunk, fd) == chunk && write_bytes(output, buffer, chunk);
             remaining -= chunk;
         }
-        return std::fclose(output) == 0 && success;
+        return acul::fclose(output) == 0 && success;
     }
 
     void close_read_descriptor(ReadDescriptor &view) noexcept
@@ -474,7 +480,7 @@ namespace umbf
 
     void close_write_descriptor(WriteDescriptor &view) noexcept
     {
-        if (view.fd) std::fclose(view.fd);
+        if (view.fd) acul::fclose(view.fd);
         view.fd = nullptr;
         static_cast<FileDescriptorBase &>(view) = {};
         view.default_segment_signature = UMBF_SEGMENT_RAW;
@@ -491,7 +497,7 @@ namespace umbf
 
     void WriteDescriptor::swap(WriteDescriptor &other) noexcept
     {
-        using std::swap;
+        using acul::swap;
         swap(static_cast<FileDescriptorBase &>(*this), static_cast<FileDescriptorBase &>(other));
         swap(fd, other.fd);
         swap(default_segment_signature, other.default_segment_signature);
@@ -525,8 +531,8 @@ namespace umbf
             size < header_size + detail::layout_header_size)
             return acul::make_op_error(ACUL_OP_INVALID_SIZE);
         ReadDescriptor parsed;
-        parsed.mapping = std::move(mapping);
-        parsed.path = std::move(path);
+        parsed.mapping = acul::move(mapping);
+        parsed.path = acul::move(path);
         parsed.file = acul::make_shared<File>();
         const char *data = parsed.mapping->data();
         detail::Layout layout;
@@ -540,7 +546,7 @@ namespace umbf
         parsed.payload_size = layout.payload_size;
         parsed.table_size = layout.table_size;
         parsed.file->checksum = calculate_checksum(parsed.file->sg_table);
-        view = std::move(parsed);
+        view = acul::move(parsed);
         return acul::make_op_success();
     }
 
@@ -554,7 +560,7 @@ namespace umbf
             return result;
         }
         const u64 size = mapping->size();
-        return create_read_descriptor_at(std::move(mapping), path, 0, size, true, view);
+        return create_read_descriptor_at(acul::move(mapping), path, 0, size, true, view);
     }
 
     acul::op_result create_read_descriptor(const ReadDescriptor &parent, const BlockIterator &block,
@@ -600,7 +606,7 @@ namespace umbf
                               static_cast<u64>(bytes.size())};
         File parsed = *view.file;
         ACUL_TRY(detail::parse_table({bytes.data(), bytes.size()}, parsed, layout));
-        view.file->sg_table = std::move(parsed.sg_table);
+        view.file->sg_table = acul::move(parsed.sg_table);
         view.file->checksum = calculate_checksum(view.file->sg_table);
         return acul::make_op_success();
     }
@@ -725,7 +731,7 @@ namespace umbf
                 detail::log_segment_error(_segment_index, segments[_segment_index].signature, result);
             else if (segments[_segment_index].block_count)
             {
-                _stream = acul::make_shared<acul::bin_stream>(std::move(data));
+                _stream = acul::make_shared<acul::bin_stream>(acul::move(data));
                 _block_index = 0;
                 return acul::make_op_success();
             }
@@ -828,7 +834,7 @@ namespace umbf
         Node *current_node = &file_tree;
         for (const auto &it : path)
         {
-            auto child_it = std::find_if(current_node->children.begin(), current_node->children.end(),
+            auto child_it = acul::find_if(current_node->children.begin(), current_node->children.end(),
                                          [&it](const Node &node) { return node.name == it; });
 
             if (child_it != current_node->children.end()) current_node = &(*child_it);
@@ -882,7 +888,7 @@ namespace umbf
                         if (block->signature != sign_block::library) continue;
                         auto value = get_block(block);
                         if (value && value->signature() == sign_block::library)
-                            library = acul::make_shared<Library>(std::move(*static_cast<Library *>(value.get())));
+                            library = acul::make_shared<Library>(acul::move(*static_cast<Library *>(value.get())));
                         break;
                     }
                     if (!library)
@@ -894,7 +900,7 @@ namespace umbf
                     _libraries.emplace(library->file_tree.name, library);
                     close_read_descriptor(asset);
                 }
-                catch (const std::exception &e)
+                catch (const acul::std_exception &e)
                 {
                     UMBF_LOG_WARN("failed to load umbf library. Error: %s", e.what());
                     continue;

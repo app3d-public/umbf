@@ -1,3 +1,6 @@
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/utility.hpp>
 #include <umbf/range.hpp>
 #include "read.hpp"
 
@@ -36,12 +39,12 @@ namespace umbf::range
         descriptor.payload_size = layout.payload_size;
         descriptor.table_size = embedded_table_size;
         descriptor.file.checksum = calculate_checksum(descriptor.file.sg_table);
-        out = std::move(descriptor);
+        out = acul::move(descriptor);
         return acul::make_op_success();
     }
 
-    BlockIterator::BlockIterator(std::shared_ptr<acul::bin_stream> stream, u32 count, u64 first, u64 offset)
-        : _stream(std::move(stream)), _remaining(count), _index(first), _segment_offset(offset)
+    BlockIterator::BlockIterator(acul::atomic_shared_ptr<acul::bin_stream> stream, u32 count, u64 first, u64 offset)
+        : _stream(acul::move(stream)), _remaining(count), _index(first), _segment_offset(offset)
     {
         if (_remaining) prepare(0);
     }
@@ -112,7 +115,7 @@ namespace umbf::range
             _result = detail::validate_segment({_encoded.data(), _encoded.size()}, segment.block_count);
             if (_result.success() && acul::crc32(0u, _encoded.data(), _encoded.size()) != segment.checksum)
                 _result = acul::make_op_error(ACUL_OP_CHECKSUM_ERROR);
-            if (_result.success()) decoded = std::move(_encoded);
+            if (_result.success()) decoded = acul::move(_encoded);
         }
         else _result = detail::decode_segment({_encoded.data(), _encoded.size()}, segment, decoded);
         _encoded = acul::vector<char>{};
@@ -120,7 +123,7 @@ namespace umbf::range
         {
             try
             {
-                _decoded = std::make_shared<acul::bin_stream>(std::move(decoded));
+                _decoded = acul::make_atomic_shared<acul::bin_stream>(acul::move(decoded));
             }
             catch (...)
             {

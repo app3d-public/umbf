@@ -1,3 +1,9 @@
+#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
+#include <acul/cstring.hpp>
+#include <acul/cstddef.hpp>
+#include <acul/limits.hpp>
+#include <acul/type_traits.hpp>
 #include <acul/log.hpp>
 #include <amal/half.hpp>
 #include <oneapi/tbb/parallel_for.h>
@@ -12,7 +18,7 @@ namespace umbf
                            const acul::vector<acul::shared_ptr<Image2D>> &src)
     {
         const size_t pixel_size = image->format.bytes_per_channel * image->channels.size();
-        acul::vector<std::byte> color(pixel_size, std::byte{0});
+        acul::vector<acul::byte> color(pixel_size, acul::byte{0});
         fill_color_pixels(color.data(), *image);
         for (size_t index = 0; index < atlas->pack_data.size(); ++index)
         {
@@ -24,8 +30,8 @@ namespace umbf
     acul::unique_ptr<void> make_clear_pixel(const umbf::ImageFormat &format, size_t channel_count)
     {
         const size_t pixel_size = channel_count * format.bytes_per_channel;
-        std::byte *data = acul::mem_allocator<std::byte>::allocate(pixel_size);
-        std::memset(data, 0, pixel_size);
+        acul::byte *data = acul::mem_allocator<acul::byte>::allocate(pixel_size);
+        acul::memset(data, 0, pixel_size);
         return acul::unique_ptr<void>(data);
     }
 
@@ -34,7 +40,7 @@ namespace umbf
         const size_t pixel_stride = image_info.channels.size() * image_info.format.bytes_per_channel;
         const size_t total_bytes = image_info.size();
         assert(pixel_stride == 0 || total_bytes % pixel_stride == 0);
-        std::byte *dst = acul::mem_allocator<std::byte>::allocate(total_bytes);
+        acul::byte *dst = acul::mem_allocator<acul::byte>::allocate(total_bytes);
         for (size_t i = 0; i < total_bytes; i += pixel_stride) memcpy(dst + i, color_data, pixel_stride);
         image_info.pixels = dst;
     }
@@ -52,13 +58,13 @@ namespace umbf
         const size_t src_scanline_bytes = rect.size.x * bytes_per_pixel;
         const size_t dst_scanline_bytes = dst.width * bytes_per_pixel;
 
-        const std::byte *src_pixels = static_cast<const std::byte *>(src.pixels);
-        std::byte *dst_pixels = static_cast<std::byte *>(dst.pixels);
+        const acul::byte *src_pixels = static_cast<const acul::byte *>(src.pixels);
+        acul::byte *dst_pixels = static_cast<acul::byte *>(dst.pixels);
 
         for (int y = 0; y < rect.size.y; ++y)
         {
-            const std::byte *src_scanline = src_pixels + y * src_scanline_bytes;
-            std::byte *dst_scanline =
+            const acul::byte *src_scanline = src_pixels + y * src_scanline_bytes;
+            acul::byte *dst_scanline =
                 dst_pixels + ((rect.offset.y + y) * dst_scanline_bytes + rect.offset.x * bytes_per_pixel);
             memcpy(dst_scanline, src_scanline, src_scanline_bytes);
         }
@@ -73,7 +79,7 @@ namespace umbf
         const u64 pixel_count = size / sizeof(S) / src_channels;
         const u64 total_count = pixel_count * dst_channels;
 
-        T *buffer = (T *)acul::mem_allocator<std::byte>::allocate(total_count * sizeof(T));
+        T *buffer = (T *)acul::mem_allocator<acul::byte>::allocate(total_count * sizeof(T));
         oneapi::tbb::parallel_for(
             oneapi::tbb::blocked_range<size_t>(0, static_cast<size_t>(pixel_count)),
             [&](const oneapi::tbb::blocked_range<size_t> &r) {
@@ -86,35 +92,35 @@ namespace umbf
                     {
                         if (ch < src_channels)
                         {
-                            if constexpr (std::is_same_v<S, f16> || std::is_floating_point<S>::value)
+                            if constexpr (acul::is_same_v<S, f16> || acul::is_floating_point<S>::value)
                             {
-                                if constexpr (std::is_same_v<T, f16> || std::is_floating_point<T>::value)
+                                if constexpr (acul::is_same_v<T, f16> || acul::is_floating_point<T>::value)
                                     buffer[dst_index + ch] = static_cast<T>(src[src_index + ch]);
                                 else
                                 {
                                     const f64 value = static_cast<f64>(src[src_index + ch]);
                                     const f64 clamped = value < 0.0 ? 0.0 : (value > 1.0 ? 1.0 : value);
                                     buffer[dst_index + ch] =
-                                        static_cast<T>(clamped * static_cast<f64>(std::numeric_limits<T>::max()));
+                                        static_cast<T>(clamped * static_cast<f64>(acul::numeric_limits<T>::max()));
                                 }
                             }
                             else
                             {
                                 if constexpr (amal::is_floating_point_v<T>)
                                     buffer[dst_index + ch] = static_cast<T>(src[src_index + ch]) /
-                                                             static_cast<f32>(std::numeric_limits<S>::max());
+                                                             static_cast<f32>(acul::numeric_limits<S>::max());
                                 else
                                     buffer[dst_index + ch] =
                                         static_cast<T>((static_cast<f32>(src[src_index + ch]) /
-                                                        static_cast<f32>(std::numeric_limits<S>::max())) *
-                                                       static_cast<f64>(std::numeric_limits<T>::max()));
+                                                        static_cast<f32>(acul::numeric_limits<S>::max())) *
+                                                       static_cast<f64>(acul::numeric_limits<T>::max()));
                             }
                         }
                         else
                         {
-                            if constexpr (std::is_same_v<T, f16> || std::is_floating_point<T>::value)
+                            if constexpr (acul::is_same_v<T, f16> || acul::is_floating_point<T>::value)
                                 buffer[dst_index + ch] = static_cast<T>(1.0f);
-                            else buffer[dst_index + ch] = std::numeric_limits<T>::max();
+                            else buffer[dst_index + ch] = acul::numeric_limits<T>::max();
                         }
                     }
                 }
@@ -165,7 +171,7 @@ namespace umbf
 
         if (src_format == dst_format && src_channels == dst_channels)
         {
-            std::byte *copy = acul::mem_allocator<std::byte>::allocate(source_size);
+            acul::byte *copy = acul::mem_allocator<acul::byte>::allocate(source_size);
             memcpy(copy, source, source_size);
             return copy;
         }
@@ -594,8 +600,8 @@ namespace umbf
                                                                const amal::irect &source_rect, bool allow_flip)
     {
         MaxRectsCandidate best{};
-        best.score_primary = std::numeric_limits<i32>::max();
-        best.score_secondary = std::numeric_limits<i32>::max();
+        best.score_primary = acul::numeric_limits<i32>::max();
+        best.score_secondary = acul::numeric_limits<i32>::max();
 
         const i32 width = source_rect.size.x;
         const i32 height = source_rect.size.y;
@@ -721,8 +727,8 @@ namespace umbf
                                                               const amal::irect &source_rect, bool allow_flip)
     {
         MaxRectsCandidate best{};
-        best.score_primary = std::numeric_limits<i32>::max();
-        best.score_secondary = std::numeric_limits<i32>::max();
+        best.score_primary = acul::numeric_limits<i32>::max();
+        best.score_secondary = acul::numeric_limits<i32>::max();
 
         const i32 width = source_rect.size.x;
         const i32 height = source_rect.size.y;
@@ -771,8 +777,8 @@ namespace umbf
                                                          const amal::irect &source_rect, bool allow_flip)
     {
         MaxRectsCandidate best{};
-        best.score_primary = std::numeric_limits<i32>::max();
-        best.score_secondary = std::numeric_limits<i32>::max();
+        best.score_primary = acul::numeric_limits<i32>::max();
+        best.score_secondary = acul::numeric_limits<i32>::max();
 
         const i32 width = source_rect.size.x;
         const i32 height = source_rect.size.y;
@@ -821,8 +827,8 @@ namespace umbf
                                                        const amal::irect &source_rect, bool allow_flip)
     {
         MaxRectsCandidate best{};
-        best.score_primary = std::numeric_limits<i32>::max();
-        best.score_secondary = std::numeric_limits<i32>::max();
+        best.score_primary = acul::numeric_limits<i32>::max();
+        best.score_secondary = acul::numeric_limits<i32>::max();
 
         const i32 width = source_rect.size.x;
         const i32 height = source_rect.size.y;
@@ -867,7 +873,7 @@ namespace umbf
                                                          bool allow_flip)
     {
         MaxRectsCandidate best{};
-        best.score_primary = std::numeric_limits<i32>::min();
+        best.score_primary = acul::numeric_limits<i32>::min();
         best.score_secondary = 0;
 
         const i32 width = source_rect.size.x;

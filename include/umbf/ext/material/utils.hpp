@@ -1,5 +1,6 @@
 #pragma once
 
+#include <acul/memory/shared_ptr.hpp>
 #include "material.hpp"
 
 namespace umbf
